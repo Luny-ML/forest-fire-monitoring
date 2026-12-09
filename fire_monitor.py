@@ -7,12 +7,10 @@
 
 import argparse
 from pathlib import Path
+
+import cv2
+from huggingface_hub import hf_hub_download
 from ultralytics import YOLO
-
-
-# ============================================================
-# Константы
-# ============================================================
 
 # Предобученная модель для обнаружения лесных пожаров
 MODEL_NAME = "rabahdev/fire-smoke-yolov8n"
@@ -21,34 +19,12 @@ MODEL_NAME = "rabahdev/fire-smoke-yolov8n"
 CRITICAL_CLASSES = {"fire", "smoke", "Fire", "Smoke", "fire-smoke"}
 
 
-# ============================================================
-# Функции
-# ============================================================
-
 def load_model(model_name: str = MODEL_NAME) -> YOLO:
-    """
-    Загружает предобученную модель с Hugging Face.
-    """
-    from huggingface_hub import hf_hub_download
-
+    """Загружает предобученную модель с Hugging Face."""
     print(f"Загрузка предобученной модели: {model_name}")
 
-    # Пробуем разные возможные имена файлов весов
-    possible_files = ["best.pt", "last.pt", "weights/best.pt", "model.pt"]
-
-    weights_path = None
-    for filename in possible_files:
-        try:
-            weights_path = hf_hub_download(repo_id=model_name, filename=filename)
-            print(f"Найден файл весов: {filename}")
-            break
-        except Exception:
-            continue
-
-    if weights_path is None:
-        raise FileNotFoundError(
-            f"Не удалось найти файл весов в репозитории {model_name}."
-        )
+    weights_path = hf_hub_download(repo_id=model_name, filename="best.pt")
+    print("Найден файл весов: best.pt")
 
     model = YOLO(weights_path)
     print("Модель успешно загружена.")
@@ -56,16 +32,11 @@ def load_model(model_name: str = MODEL_NAME) -> YOLO:
     return model
 
 
-def analyze_image(model: YOLO, image_path: str, conf: float = 0.25) -> dict:
-    """
-    Анализирует одно изображение на наличие огня и дыма.
-    """
-    import cv2
-    from pathlib import Path
-
+def analyze_image(model: YOLO, image_path: str, conf: float = 0.15) -> dict:
+    """Анализирует одно изображение на наличие огня и дыма."""
     print(f"\nАнализ изображения: {image_path}")
 
-    # Создаём папку для результатов
+    # Создаёт папку для результатов
     output_dir = Path("runs")
     output_dir.mkdir(exist_ok=True)
 
@@ -74,7 +45,7 @@ def analyze_image(model: YOLO, image_path: str, conf: float = 0.25) -> dict:
         source=image_path,
         conf=conf,
         save=False,
-        verbose=False
+        verbose=False,
     )
 
     # Сбор информации об обнаруженных объектах
@@ -96,27 +67,25 @@ def analyze_image(model: YOLO, image_path: str, conf: float = 0.25) -> dict:
                 detection = {
                     "class": class_name,
                     "confidence": round(confidence, 3),
-                    "bbox": box.xyxy[0].tolist()
+                    "bbox": box.xyxy[0].tolist(),
                 }
                 detections.append(detection)
 
-                if class_name.lower() in {c.lower() for c in CRITICAL_CLASSES}:
+                if class_name.lower() in {name.lower() for name in CRITICAL_CLASSES}:
                     fire_detected = True
 
     analysis_result = {
         "image": image_path,
         "fire_detected": fire_detected,
         "detections_count": len(detections),
-        "detections": detections
+        "detections": detections,
     }
 
     return analysis_result
 
 
 def print_alert(result: dict):
-    """
-    Выводит оповещение на основе результатов анализа.
-    """
+    """Выводит оповещение на основе результатов анализа."""
     print("-" * 50)
     if result["fire_detected"]:
         print("⚠️  ВНИМАНИЕ: ОБНАРУЖЕНЫ ПРИЗНАКИ ПОЖАРА!")
@@ -131,11 +100,13 @@ def print_alert(result: dict):
 
 
 def analyze_folder(model: YOLO, folder_path: str, conf: float = 0.25):
-    """
-    Анализирует все изображения в указанной папке.
-    """
+    """Анализирует все изображения в указанной папке."""
     folder = Path(folder_path)
     image_extensions = {".jpg", ".jpeg", ".png", ".bmp", ".tiff"}
+
+    if not folder.is_dir():
+        print(f"Папка не найдена: {folder_path}")
+        return
 
     images = [f for f in folder.iterdir() if f.suffix.lower() in image_extensions]
 
@@ -159,16 +130,18 @@ def analyze_folder(model: YOLO, folder_path: str, conf: float = 0.25):
 
 
 def main():
-    """
-    Основная функция запуска мониторинга.
-    """
+    """Основная функция запуска мониторинга."""
     parser = argparse.ArgumentParser(
         description="Мониторинг лесных пожаров с помощью предобученной модели"
     )
     parser.add_argument("--image", type=str, help="Путь к одному изображению")
     parser.add_argument("--folder", type=str, help="Путь к папке с изображениями")
-    parser.add_argument("--conf", type=float, default=0.25,
-                        help="Порог уверенности (по умолчанию 0.25)")
+    parser.add_argument(
+        "--conf",
+        type=float,
+        default=0.25,
+        help="Порог уверенности (по умолчанию 0.25)",
+    )
 
     args = parser.parse_args()
 
