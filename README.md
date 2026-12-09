@@ -10,7 +10,7 @@
 Данный прототип позволяет автоматически анализировать изображения и выявлять очаги возгорания.
 
 Используемые технологии
-- Предобученная модель: YOLOv8 / YOLOv10 (forest fire detection) с Hugging Face
+- Предобученная модель: YOLOv8  (forest fire detection) с Hugging Face
 - Python
 - Ultralytics
 - OpenCV
