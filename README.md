@@ -20,7 +20,8 @@
 Создайте виртуальное окружение (рекомендуется):
 python -m venv venv
 
-source venv/bin/activate        (Linux / macOS)
+source venv/bin/activate (Linux / macOS)
+
 venv\Scripts\activate           (Windows)
 
 Установите зависимости:
